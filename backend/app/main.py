@@ -14,6 +14,7 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.rate_limit import RateLimiter, RedisRateLimiter
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.db.session import dispose_engine
 from app.ingestion.pipeline import ArqJobQueue, JobQueue, VectorStore
 from app.llm.gemini import GeminiClient
@@ -50,6 +51,7 @@ def create_app(
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     settings = get_settings()
+    settings.validate_production_safety()
     configure_logging(log_level=settings.log_level, log_format=settings.log_format)
 
     app = FastAPI(
@@ -72,6 +74,7 @@ def create_app(
         ml_client=resolved_ml,
         vector_store=resolved_store,  # type: ignore[arg-type]
     )
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestContextMiddleware)
     if settings.cors_origins:
         app.add_middleware(

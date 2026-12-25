@@ -44,11 +44,16 @@ describe('ClaimBadge', () => {
 });
 
 describe('SafeMarkdown', () => {
-  it('sanitizes script tags and blocks javascript: URLs', () => {
+  it('sanitizes script tags, inline event handlers, and blocks javascript: URLs', () => {
     const { container } = render(
-      <SafeMarkdown content={'Hello **world** <script>alert(1)</script> [bad](javascript:alert(1))'} />,
+      <SafeMarkdown
+        content={
+          'Hello **world** <script>alert(1)</script> <img src="x" onerror="alert(2)" /> [bad](javascript:alert(1))'
+        }
+      />,
     );
     expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
     const link = container.querySelector('a');
     expect(link?.getAttribute('href') ?? '').toBe('');
     expect(screen.getByText('world')).toBeInTheDocument();

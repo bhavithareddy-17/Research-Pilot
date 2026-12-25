@@ -132,8 +132,12 @@ class GoogleGenAITransport:
             )
         if self._client is None:
             from google import genai
+            from google.genai import types
 
-            self._client = genai.Client(api_key=self._api_key)
+            self._client = genai.Client(
+                api_key=self._api_key,
+                http_options=types.HttpOptions(timeout=30_000),
+            )
         return self._client
 
     async def generate(
@@ -170,7 +174,7 @@ class GoogleGenAITransport:
                 config=config,
             )
 
-        resp = await asyncio.to_thread(_call)
+        resp = await asyncio.wait_for(asyncio.to_thread(_call), timeout=35.0)
         text = str(getattr(resp, "text", "") or "")
         usage = getattr(resp, "usage_metadata", None)
         tokens_in = int(getattr(usage, "prompt_token_count", 0) or 0)

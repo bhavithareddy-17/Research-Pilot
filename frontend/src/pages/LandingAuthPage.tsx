@@ -23,6 +23,10 @@ export function LandingAuthPage() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (mode === 'register' && password.length < 10) {
+      setError('Password must be at least 10 characters long.');
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
@@ -191,6 +195,11 @@ export function LandingAuthPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={mode === 'register' ? 'At least 10 characters' : 'Your password'}
                 />
+                {mode === 'register' && (
+                  <p className="mt-1 text-xs text-[var(--fg-muted)]">
+                    Use at least 10 characters.
+                  </p>
+                )}
               </div>
 
               {mode === 'register' && (

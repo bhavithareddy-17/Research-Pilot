@@ -33,7 +33,9 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 7
     cookie_secure: bool = False
     cookie_domain: str = ""
-    allowed_origins: str = "http://localhost:5173,http://localhost:8080"
+    allowed_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080"
+    )
 
     # Quotas & limits
     daily_question_limit_per_user: int = 10
@@ -100,6 +102,19 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"
+
+    def validate_production_safety(self) -> None:
+        """Fail fast if unsafe placeholder settings are used in production."""
+        if not self.is_production:
+            return
+        if self.secret_key.startswith("change-me") or len(self.secret_key) < 32:
+            raise ValueError(
+                "SECRET_KEY must be a strong random secret (>=32 chars) in production."
+            )
+        if not self.cookie_secure:
+            raise ValueError("COOKIE_SECURE must be true in production.")
+        if self.app_debug:
+            raise ValueError("APP_DEBUG must be false in production.")
 
 
 @lru_cache(maxsize=1)

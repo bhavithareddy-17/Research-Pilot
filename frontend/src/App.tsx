@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { AppShell } from '@/components/AppShell';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Spinner } from '@/components/States';
 import { LandingAuthPage } from '@/pages/LandingAuthPage';
 import { LibraryPage } from '@/pages/LibraryPage';
@@ -19,7 +20,11 @@ function RequireAuth({ children, fullBleed = false }: { children: ReactNode; ful
     );
   }
   if (!user) return <Navigate to="/" replace />;
-  return <AppShell fullBleed={fullBleed}>{children}</AppShell>;
+  return (
+    <AppShell fullBleed={fullBleed}>
+      <ErrorBoundary>{children}</ErrorBoundary>
+    </AppShell>
+  );
 }
 
 export function App() {

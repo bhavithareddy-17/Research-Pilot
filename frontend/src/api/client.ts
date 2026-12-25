@@ -32,6 +32,9 @@ export interface ApiErrorEnvelope {
     code?: string;
     message?: string;
     request_id?: string;
+    details?: {
+      issues?: Array<{ loc?: string; msg?: string; type?: string }>;
+    };
   };
 }
 
@@ -186,9 +189,20 @@ export interface UsageDTO {
 async function parseError(resp: Response): Promise<ApiError> {
   try {
     const body = (await resp.json()) as ApiErrorEnvelope;
+    let message = body.error?.message ?? `Request failed (${resp.status})`;
+    const issues = body.error?.details?.issues;
+    if (body.error?.code === 'validation_error' && Array.isArray(issues) && issues.length > 0) {
+      const details = issues
+        .map((i) => {
+          const field = (i.loc ?? '').replace(/^body\./, '');
+          return field ? `${field}: ${i.msg ?? 'invalid'}` : (i.msg ?? 'Invalid value');
+        })
+        .join(' · ');
+      message = details || message;
+    }
     return new ApiError(
       body.error?.code ?? `http_${resp.status}`,
-      body.error?.message ?? `Request failed (${resp.status})`,
+      message,
       resp.status,
       body.error?.request_id,
     );
