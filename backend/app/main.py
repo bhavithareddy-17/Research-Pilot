@@ -15,6 +15,7 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.rate_limit import RateLimiter, RedisRateLimiter
 from app.db.session import dispose_engine
+from app.ingestion.pipeline import ArqJobQueue, JobQueue, NoOpVectorStore, VectorStore
 
 logger = structlog.get_logger(__name__)
 
@@ -31,7 +32,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("api_stopped")
 
 
-def create_app(*, rate_limiter: RateLimiter | None = None) -> FastAPI:
+def create_app(
+    *,
+    rate_limiter: RateLimiter | None = None,
+    job_queue: JobQueue | None = None,
+    vector_store: VectorStore | None = None,
+) -> FastAPI:
     """Create and configure the FastAPI application."""
     settings = get_settings()
     configure_logging(log_level=settings.log_level, log_format=settings.log_format)
@@ -46,6 +52,8 @@ def create_app(*, rate_limiter: RateLimiter | None = None) -> FastAPI:
     )
 
     app.state.rate_limiter = rate_limiter or RedisRateLimiter(settings.redis_url)
+    app.state.job_queue = job_queue or ArqJobQueue(settings.redis_url)
+    app.state.vector_store = vector_store or NoOpVectorStore()
     app.add_middleware(RequestContextMiddleware)
     if settings.cors_origins:
         app.add_middleware(

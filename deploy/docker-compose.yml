@@ -102,8 +102,7 @@ services:
     logging: *default-logging
     env_file:
       - ../.env
-    # Replaced with `arq app.ingestion.worker.WorkerSettings` in Phase 3
-    command: ["sh", "-c", "echo 'Worker scaffold ready (arq worker wired in Phase 3)' && tail -f /dev/null"]
+    command: ["arq", "app.ingestion.worker.WorkerSettings"]
     volumes:
       - uploads:/uploads
     depends_on:
