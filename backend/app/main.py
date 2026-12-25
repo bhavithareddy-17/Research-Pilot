@@ -13,12 +13,14 @@ from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
-from app.core.rate_limit import RateLimiter, RedisRateLimiter
+from app.core.rate_limit import InMemoryRateLimiter, RateLimiter, RedisRateLimiter
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.db.session import dispose_engine
 from app.ingestion.pipeline import ArqJobQueue, JobQueue, VectorStore
 from app.llm.gemini import GeminiClient
+from app.llm.quota import InMemoryQuotaTracker
 from app.retrieval.hybrid import HybridRetriever
+from app.retrieval.lite import LITE_DENSE_DIM, InProcessJobQueue, LiteMLClient
 from app.retrieval.ml_client import MLClient, MLServiceClient
 from app.retrieval.qdrant_store import QdrantVectorStore
 
@@ -63,13 +65,27 @@ def create_app(
         lifespan=lifespan,
     )
 
-    resolved_store = vector_store or QdrantVectorStore()
-    resolved_ml = ml_client or MLServiceClient()
-    app.state.rate_limiter = rate_limiter or RedisRateLimiter(settings.redis_url)
-    app.state.job_queue = job_queue or ArqJobQueue(settings.redis_url)
+    if settings.lite_mode:
+        lite_ml = LiteMLClient()
+        resolved_ml: MLClient = ml_client or lite_ml
+        resolved_store: VectorStore = vector_store or QdrantVectorStore(dense_dim=LITE_DENSE_DIM)
+        app.state.rate_limiter = rate_limiter or InMemoryRateLimiter()
+        app.state.job_queue = job_queue or InProcessJobQueue(
+            embedder=lite_ml,
+            vector_store=resolved_store,
+        )
+        app.state.gemini_client = gemini_client or GeminiClient(
+            quota_tracker=InMemoryQuotaTracker()
+        )
+    else:
+        resolved_store = vector_store or QdrantVectorStore()
+        resolved_ml = ml_client or MLServiceClient()
+        app.state.rate_limiter = rate_limiter or RedisRateLimiter(settings.redis_url)
+        app.state.job_queue = job_queue or ArqJobQueue(settings.redis_url)
+        app.state.gemini_client = gemini_client or GeminiClient()
+
     app.state.vector_store = resolved_store
     app.state.ml_client = resolved_ml
-    app.state.gemini_client = gemini_client or GeminiClient()
     app.state.retriever = retriever or HybridRetriever(
         ml_client=resolved_ml,
         vector_store=resolved_store,  # type: ignore[arg-type]

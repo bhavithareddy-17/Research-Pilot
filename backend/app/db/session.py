@@ -20,8 +20,10 @@ def get_engine() -> AsyncEngine:
     global _engine
     if _engine is None:
         settings = get_settings()
+        url, connect_args = settings.asyncpg_connect_url_and_ssl
         _engine = create_async_engine(
-            settings.database_url,
+            url,
+            connect_args=connect_args,
             pool_pre_ping=True,
             pool_size=5,
             max_overflow=5,

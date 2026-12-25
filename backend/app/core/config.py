@@ -80,8 +80,24 @@ class Settings(BaseSettings):
     gemini_light_rpm: int = 15
     gemini_light_rpd: int = 500
 
+    # Lite deployment mode (Vercel + Render Free + Neon + Qdrant Cloud; no Redis / local PyTorch)
+    lite_mode: bool = False
+    gemini_embed_model: str = "gemini-embedding-001"
     # Readiness check timeout
     readiness_timeout_seconds: float = 3.0
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        """Accept raw Neon/Render postgres:// or postgresql:// URLs and convert for asyncpg."""
+        if not isinstance(value, str):
+            return value
+        url = value.strip()
+        if url.startswith("postgres://"):
+            url = "postgresql+asyncpg://" + url[len("postgres://") :]
+        elif url.startswith("postgresql://"):
+            url = "postgresql+asyncpg://" + url[len("postgresql://") :]
+        return url
 
     @field_validator("log_level")
     @classmethod
@@ -98,6 +114,23 @@ class Settings(BaseSettings):
         if self.database_url.startswith("postgresql+asyncpg://"):
             return self.database_url.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
         return self.database_url
+
+    @property
+    def asyncpg_connect_url_and_ssl(self) -> tuple[str, dict[str, str]]:
+        """Strip libpq sslmode/channel_binding query params that asyncpg rejects."""
+        from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+
+        parsed = urlparse(self.database_url)
+        if not parsed.scheme.startswith("postgresql+asyncpg"):
+            return self.database_url, {}
+        params = dict(parse_qsl(parsed.query, keep_blank_values=True))
+        connect_args: dict[str, str] = {}
+        sslmode = params.pop("sslmode", None)
+        params.pop("channel_binding", None)
+        if sslmode in ("require", "verify-ca", "verify-full"):
+            connect_args["ssl"] = "require"
+        cleaned = urlunparse(parsed._replace(query=urlencode(params)))
+        return cleaned, connect_args
 
     @property
     def is_production(self) -> bool:

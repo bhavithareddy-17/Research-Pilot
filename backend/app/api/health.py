@@ -83,23 +83,31 @@ async def health() -> HealthResponse:
 
 @router.get("/ready", response_model=ReadyResponse)
 async def ready(response: Response) -> ReadyResponse:
-    """Readiness probe: checks PostgreSQL, Redis, Qdrant, and ML service."""
+    """Readiness probe: checks Postgres + Qdrant (+ Redis & ML when not in LITE_MODE)."""
     settings = get_settings()
     timeout = settings.readiness_timeout_seconds
 
-    pg_check, redis_check, qdrant_check, ml_check = await asyncio.gather(
-        _check_postgres(timeout),
-        _check_redis(timeout),
-        _check_http(f"{settings.qdrant_url.rstrip('/')}/readyz", timeout),
-        _check_http(f"{settings.ml_service_url.rstrip('/')}/health", timeout),
-    )
+    qdrant_url = f"{settings.qdrant_url.rstrip('/')}/readyz"
+    if settings.lite_mode:
+        pg_check, qdrant_check = await asyncio.gather(
+            _check_postgres(timeout),
+            _check_http(qdrant_url, timeout),
+        )
+        checks = {"postgres": pg_check, "qdrant": qdrant_check}
+    else:
+        pg_check, redis_check, qdrant_check, ml_check = await asyncio.gather(
+            _check_postgres(timeout),
+            _check_redis(timeout),
+            _check_http(qdrant_url, timeout),
+            _check_http(f"{settings.ml_service_url.rstrip('/')}/health", timeout),
+        )
+        checks = {
+            "postgres": pg_check,
+            "redis": redis_check,
+            "qdrant": qdrant_check,
+            "ml": ml_check,
+        }
 
-    checks = {
-        "postgres": pg_check,
-        "redis": redis_check,
-        "qdrant": qdrant_check,
-        "ml": ml_check,
-    }
     all_ok = all(check.status == "ok" for check in checks.values())
     if not all_ok:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
