@@ -92,15 +92,25 @@ async def describe_figure_with_cache(
         return fallback
 
     clean_desc = desc.strip()
-    session.add(
-        LLMCache(
-            user_id=user_id,
-            cache_key=key,
-            model=model,
-            response_text=clean_desc,
-            tokens_in=0,
-            tokens_out=0,
+    # Re-check cache in case the describer (e.g. GeminiClient) already persisted this key.
+    existing = (
+        await session.execute(
+            select(LLMCache.id).where(
+                LLMCache.user_id == user_id,
+                LLMCache.cache_key == key,
+            )
         )
-    )
-    await session.flush()
+    ).scalar_one_or_none()
+    if existing is None:
+        session.add(
+            LLMCache(
+                user_id=user_id,
+                cache_key=key,
+                model=model,
+                response_text=clean_desc,
+                tokens_in=0,
+                tokens_out=0,
+            )
+        )
+        await session.flush()
     return f"{fallback}\n\nFigure description: {clean_desc}"

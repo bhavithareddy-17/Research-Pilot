@@ -16,6 +16,7 @@ from app.core.middleware import RequestContextMiddleware
 from app.core.rate_limit import RateLimiter, RedisRateLimiter
 from app.db.session import dispose_engine
 from app.ingestion.pipeline import ArqJobQueue, JobQueue, VectorStore
+from app.llm.gemini import GeminiClient
 from app.retrieval.hybrid import HybridRetriever
 from app.retrieval.ml_client import MLClient, MLServiceClient
 from app.retrieval.qdrant_store import QdrantVectorStore
@@ -31,6 +32,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     limiter = getattr(app.state, "rate_limiter", None)
     if isinstance(limiter, RedisRateLimiter):
         await limiter.close()
+    gemini = getattr(app.state, "gemini_client", None)
+    if isinstance(gemini, GeminiClient):
+        await gemini.close()
     await dispose_engine()
     logger.info("api_stopped")
 
@@ -42,6 +46,7 @@ def create_app(
     vector_store: VectorStore | None = None,
     ml_client: MLClient | None = None,
     retriever: HybridRetriever | None = None,
+    gemini_client: GeminiClient | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     settings = get_settings()
@@ -62,6 +67,7 @@ def create_app(
     app.state.job_queue = job_queue or ArqJobQueue(settings.redis_url)
     app.state.vector_store = resolved_store
     app.state.ml_client = resolved_ml
+    app.state.gemini_client = gemini_client or GeminiClient()
     app.state.retriever = retriever or HybridRetriever(
         ml_client=resolved_ml,
         vector_store=resolved_store,  # type: ignore[arg-type]

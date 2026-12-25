@@ -34,6 +34,7 @@ async def ingest_document(ctx: dict[str, Any], document_id: str, user_id: str) -
 
 
 async def startup(ctx: dict[str, Any]) -> None:
+    from app.llm.gemini import GeminiClient, GeminiFigureDescriber
     from app.retrieval.ml_client import MLServiceClient
     from app.retrieval.qdrant_store import QdrantVectorStore
 
@@ -42,7 +43,10 @@ async def startup(ctx: dict[str, Any]) -> None:
     logger.info("arq_worker_starting", env=settings.app_env)
     ctx.setdefault("embedder", MLServiceClient())
     ctx.setdefault("vector_store", QdrantVectorStore())
-    ctx.setdefault("figure_describer", None)
+    if settings.gemini_api_key:
+        ctx.setdefault("figure_describer", GeminiFigureDescriber(GeminiClient()))
+    else:
+        ctx.setdefault("figure_describer", None)
 
 
 async def shutdown(_ctx: dict[str, Any]) -> None:
