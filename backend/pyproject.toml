@@ -1,0 +1,57 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "researchpilot-backend"
+version = "0.1.0"
+description = "ResearchPilot FastAPI backend and arq worker"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi==0.168.4",
+    "uvicorn[standard]==0.58.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "sqlalchemy[asyncio]==2.1.10",
+    "asyncpg==0.32.0",
+    "psycopg[binary]==3.3.11",
+    "alembic==1.20.1",
+    "httpx==0.29.0",
+    "redis==5.3.1",
+    "arq==0.28.0",
+    "qdrant-client==1.21.0",
+    "structlog==26.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "aiosqlite==0.22.1",
+    "ruff==0.17.8",
+    "mypy==2.5.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "N", "W"]
+ignore = ["B008"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["../tests/backend"]
+pythonpath = ["."]

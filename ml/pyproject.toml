@@ -1,0 +1,55 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "researchpilot-ml"
+version = "0.1.0"
+description = "ResearchPilot shared ML inference service (embed, sparse, rerank, verify)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi==0.168.4",
+    "uvicorn[standard]==0.58.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "structlog==26.1.0",
+]
+
+[project.optional-dependencies]
+# Installed in ML Dockerfile / Phase 4 to keep Phase 1 lightweight and ARM64 CPU-only
+inference = [
+    "sentence-transformers==6.3.0",
+    "fastembed==0.10.0",
+    "transformers==5.27.1",
+]
+dev = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "httpx==0.29.0",
+    "ruff==0.17.8",
+    "mypy==2.5.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "N", "W"]
+ignore = ["B008"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["../tests/ml"]
+pythonpath = ["."]
