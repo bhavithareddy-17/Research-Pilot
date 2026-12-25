@@ -13,21 +13,25 @@ from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.core.rate_limit import RateLimiter, RedisRateLimiter
 from app.db.session import dispose_engine
 
 logger = structlog.get_logger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     logger.info("api_starting", env=settings.app_env, app_name=settings.app_name)
     yield
+    limiter = getattr(app.state, "rate_limiter", None)
+    if isinstance(limiter, RedisRateLimiter):
+        await limiter.close()
     await dispose_engine()
     logger.info("api_stopped")
 
 
-def create_app() -> FastAPI:
+def create_app(*, rate_limiter: RateLimiter | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
     settings = get_settings()
     configure_logging(log_level=settings.log_level, log_format=settings.log_format)
@@ -41,6 +45,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    app.state.rate_limiter = rate_limiter or RedisRateLimiter(settings.redis_url)
     app.add_middleware(RequestContextMiddleware)
     if settings.cors_origins:
         app.add_middleware(
