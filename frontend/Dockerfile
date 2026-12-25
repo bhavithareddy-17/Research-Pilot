@@ -1,4 +1,12 @@
-# ResearchPilot frontend placeholder (React + TypeScript + Vite scaffolded in Phase 6)
-FROM caddy:2-alpine
+# Multi-stage build: compile React + TypeScript + Vite bundle into static assets
+FROM node:22-alpine AS build
 
-COPY index.html /srv/index.html
+WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN npm ci
+
+COPY . .
+RUN npm run build
+
+FROM caddy:2-alpine
+COPY --from=build /app/dist /srv
