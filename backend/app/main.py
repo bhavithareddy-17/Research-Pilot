@@ -15,7 +15,10 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.rate_limit import RateLimiter, RedisRateLimiter
 from app.db.session import dispose_engine
-from app.ingestion.pipeline import ArqJobQueue, JobQueue, NoOpVectorStore, VectorStore
+from app.ingestion.pipeline import ArqJobQueue, JobQueue, VectorStore
+from app.retrieval.hybrid import HybridRetriever
+from app.retrieval.ml_client import MLClient, MLServiceClient
+from app.retrieval.qdrant_store import QdrantVectorStore
 
 logger = structlog.get_logger(__name__)
 
@@ -37,6 +40,8 @@ def create_app(
     rate_limiter: RateLimiter | None = None,
     job_queue: JobQueue | None = None,
     vector_store: VectorStore | None = None,
+    ml_client: MLClient | None = None,
+    retriever: HybridRetriever | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application."""
     settings = get_settings()
@@ -51,9 +56,16 @@ def create_app(
         lifespan=lifespan,
     )
 
+    resolved_store = vector_store or QdrantVectorStore()
+    resolved_ml = ml_client or MLServiceClient()
     app.state.rate_limiter = rate_limiter or RedisRateLimiter(settings.redis_url)
     app.state.job_queue = job_queue or ArqJobQueue(settings.redis_url)
-    app.state.vector_store = vector_store or NoOpVectorStore()
+    app.state.vector_store = resolved_store
+    app.state.ml_client = resolved_ml
+    app.state.retriever = retriever or HybridRetriever(
+        ml_client=resolved_ml,
+        vector_store=resolved_store,  # type: ignore[arg-type]
+    )
     app.add_middleware(RequestContextMiddleware)
     if settings.cors_origins:
         app.add_middleware(

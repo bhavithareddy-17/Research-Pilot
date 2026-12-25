@@ -34,12 +34,14 @@ async def ingest_document(ctx: dict[str, Any], document_id: str, user_id: str) -
 
 
 async def startup(ctx: dict[str, Any]) -> None:
+    from app.retrieval.ml_client import MLServiceClient
+    from app.retrieval.qdrant_store import QdrantVectorStore
+
     settings = get_settings()
     configure_logging(log_level=settings.log_level, log_format=settings.log_format)
     logger.info("arq_worker_starting", env=settings.app_env)
-    # Phase 4/5 attach real ML embedder, Qdrant vector_store, and Gemini figure_describer here.
-    ctx.setdefault("embedder", None)
-    ctx.setdefault("vector_store", None)
+    ctx.setdefault("embedder", MLServiceClient())
+    ctx.setdefault("vector_store", QdrantVectorStore())
     ctx.setdefault("figure_describer", None)
 
 
